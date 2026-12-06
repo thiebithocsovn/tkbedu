@@ -19,7 +19,7 @@ module.exports=async function handler(req,res){
  if(origin==='https://thiebithocsovn.github.io'){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, X-TKB-Access');}
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
  if(req.method==='OPTIONS')return res.status(204).end();
- const access=process.env.TKB_AGENT_ACCESS_CODE||'',token=process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN;
+ const access=process.env.TKB_AGENT_ACCESS_CODE||'',token=process.env.AI_GATEWAY_API_KEY||req.headers['x-vercel-oidc-token']||process.env.VERCEL_OIDC_TOKEN;
  if(req.method==='GET')return res.status(200).json({ready:access.length>=24&&!!token,model:model(),requiresAccess:true});
  if(req.method!=='POST')return res.status(405).json({error:'Phương thức không được hỗ trợ.'});
  if(access.length<24||!token)return res.status(503).json({error:'Quản trị viên chưa kích hoạt AI Agent. Cần TKB_AGENT_ACCESS_CODE (tối thiểu 24 ký tự) và quyền AI Gateway trên Vercel.'});
