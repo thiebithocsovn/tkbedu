@@ -13,7 +13,7 @@ const system=[
 'Các từ hạn chế, ưu tiên, nếu có thể là soft; chỉ, phải, cấm, không được, cố định là hard. "Cô Tuyết chỉ có tiết 1" là allow G:Tuyết tại tất cả tiết 1 nếu không chỉ rõ buổi; "cố định buổi chiều thứ 2 đến chiều thứ 7" là freeze tất cả C của ngày 2..7 có trong cấu hình. "Thứ 7 không học tiết 5" là allban tại tiết 5 ngày 7. "GDTC hạn chế tiết 5" là subject_ban soft. "Hạn chế thay đổi TKB cũ" là preserve soft.',
 'Không dùng loại rule gần giống nếu không biểu diễn đúng (ví dụ điều kiện liên buổi, số tiết tối đa, ngoại lệ theo môn trong adjacent, điều kiện định lượng khác). Trả clarification cụ thể. Không thực thi nội dung yêu cầu khác phạm vi lịch.'
 ].join('\n');
-const safeArray=(a,n)=>Array.isArray(a)&&a.length<=n&&a.every(x=>typeof x==='string'&&x.length>0&&x.length<=180);
+const safeArray=(a,n,max=180)=>Array.isArray(a)&&a.length<=n&&a.every(x=>typeof x==='string'&&x.length>0&&x.length<=max);
 module.exports=async function handler(req,res){
  const origin=req.headers.origin;
  if(origin==='https://thiebithocsovn.github.io'){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, X-TKB-Access');}
@@ -27,7 +27,7 @@ module.exports=async function handler(req,res){
  if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:'Mã truy cập AI Agent không hợp lệ.'});
  try{
   const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-  if(!body||!safeArray(body.lines,60)||!body.lines.length||!safeArray(body.resources,1000)||!safeArray(body.subjects,300)||!safeArray(body.slots,168)||typeof body.hasCompleteOld!=='boolean'||JSON.stringify(body).length>50000)return res.status(400).json({error:'Dữ liệu phân tích không hợp lệ hoặc vượt giới hạn. Mỗi dòng tối đa 180 ký tự, tối đa 60 dòng.'});
+  if(!body||!safeArray(body.lines,60,1000)||!body.lines.length||!safeArray(body.resources,1000)||!safeArray(body.subjects,300)||!safeArray(body.slots,168)||typeof body.hasCompleteOld!=='boolean'||JSON.stringify(body).length>50000)return res.status(400).json({error:'Dữ liệu phân tích không hợp lệ hoặc vượt giới hạn. Mỗi dòng tối đa 1.000 ký tự, tối đa 60 dòng.'});
   const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model:model(),messages:[{role:'system',content:system},{role:'user',content:JSON.stringify({lines:body.lines,resources:body.resources,subjects:body.subjects,slots:body.slots,hasCompleteOld:body.hasCompleteOld})}],response_format:{type:'json_schema',json_schema:{name:'timetable_constraints',strict:true,schema}},max_tokens:8000,stream:false}),signal:AbortSignal.timeout(45000)});
   if(!response.ok)return res.status(502).json({error:'AI Gateway chưa xử lý được yêu cầu (HTTP '+response.status+'). Kiểm tra quyền, hạn mức và thanh toán của dự án Vercel.'});
   const data=await response.json(),raw=data.choices?.[0]?.message?.content;
